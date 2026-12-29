@@ -1,0 +1,60 @@
+{
+  "device": {
+    "brand": "Nubia",
+    "name": "RedMagic 8 Pro",
+    "model": "NX729J",
+    "variants": ["NX729J", "NX729S"],
+    "codename": "kalama",
+    "soc": "Qualcomm Snapdragon 8 Gen 2 (SM8550)",
+    "android_versions": ["13", "14"],
+    "page_size": "4k",
+    "boot_header_version": 4,
+    "boot_header_os_version": 0,
+    "boot_partition_size": 100663296,
+    "init_boot_partition_size": 8388608,
+    "vendor_boot_partition_size": 100663296,
+    "dtbo_partition_size": 25165824,
+    "recovery_partition_size": 104857600,
+    "build_system": "legacy-build.sh",
+    "abi_oracle": "android/abi_gki_aarch64.xml"
+  },
+  "version": "android13-5.15",
+  "default_target": "2024-11",
+  "stock_baselines": [
+    {
+      "firmware": "RedMagic OS 9.5 / 10 (Android 14)",
+      "date": "2024-11",
+      "sublevel": "167",
+      "tag": "android13-5.15-2024-11_r4",
+      "commit": "b1f32b310a30e5a1d9a433eb8386497beaae1c72",
+      "uts_release": "5.15.167-android13-8-00017-gb1f32b310a30-ab12826353"
+    },
+    {
+      "firmware": "RedMagic OS 6 / 8 (Android 13)",
+      "date": "2023-07",
+      "sublevel": "104",
+      "tag": "android13-5.15-2023-07_r3",
+      "commit": "1f083f1cee620c59f5f27b72969f784b716bbeac",
+      "uts_release": "5.15.104-android13-8-00002-g1f083f1cee62-ab10640417"
+    }
+  ],
+  "targets": [
+    { "sublevel": "41",  "date": "2022-11" },
+    { "sublevel": "74",  "date": "2023-01" },
+    { "sublevel": "94",  "date": "2023-05" },
+    { "sublevel": "104", "date": "2023-07", "stock_tag": "android13-5.15-2023-07_r3" },
+    { "sublevel": "123", "date": "2023-11" },
+    { "sublevel": "137", "date": "2024-01" },
+    { "sublevel": "148", "date": "2024-05" },
+    { "sublevel": "153", "date": "2024-09" },
+    { "sublevel": "167", "date": "2024-11", "stock_tag": "android13-5.15-2024-11_r4", "default": true },
+    { "sublevel": "170", "date": "2025-01" },
+    { "sublevel": "185", "date": "2025-07" },
+    { "sublevel": "194", "date": "2025-12" },
+    { "sublevel": "197", "date": "2026-03" },
+    { "sublevel": "206", "date": "2026-06" },
+    { "sublevel": "211", "date": "2026-09" },
+    { "sublevel": "223", "date": "2026-12" },
+    { "sublevel": "X",   "date": "lts" }
+  ]
+}
