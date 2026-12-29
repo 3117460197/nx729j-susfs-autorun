@@ -1,0 +1,164 @@
+name: Build NX729J SukiSU-Nova 35207-7 + SUSFS + Autorun AnyKernel3
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "harness/**"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nx729j-sukisu-nova-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_KERNEL_REPO: Only7rb-coder/android_kernel_nubia_NX729J_KernelSU-Next_SUSFS
+  UPSTREAM_KERNEL_COMMIT: ad09be34a5ca720b66a291a7fe534d2c937284bc
+  SUKISU_SOURCE_REPO: https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git
+  SUKISU_BRANCH: builtin
+  SUKISU_NOVA_COMMIT: c776d8abddc2e67a4cfed5f2b6acff0f6869ada1
+  SUSFS_BASE_COMMIT: 938c1b80d8e361e5d0a42fcb2c34bb1769c24aad
+
+jobs:
+  build:
+    name: NX729J / GKI 5.15.167 / SukiSU-Nova 35207-7 / SUSFS 2.4.0 / Autorun
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout build harness
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        uses: endersonmenezes/free-disk-space@v4
+        with:
+          remove_android: true
+          remove_dotnet: true
+          remove_haskell: true
+          remove_tool_cache: true
+          remove_swap: true
+          remove_packages: "azure-cli google-cloud-cli microsoft-edge-stable google-chrome-stable firefox"
+          remove_packages_one_command: true
+          remove_folders: "/usr/share/swift /usr/share/miniconda /usr/share/az* /usr/local/lib/node_modules /usr/share/chromium /usr/local/share/powershell /usr/local/lib/julia /usr/local/lib/aws-cli /usr/local/lib/aws-sam-cli /usr/share/gradle"
+          testing: false
+
+      - name: Configure 16 GB swap (for ThinLTO link)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 16G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
+      - name: Install host dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison build-essential ccache curl flex git jq libelf-dev libssl-dev lz4 perl python3 zip
+
+      - name: Assemble pinned NX729J + SukiSU-Nova + SUSFS tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone "https://github.com/${UPSTREAM_KERNEL_REPO}.git" kernel-src
+          git -C kernel-src checkout --detach "${UPSTREAM_KERNEL_COMMIT}"
+          echo "[*] NX729J base commit: $(git -C kernel-src rev-parse HEAD)"
+
+          # Overlay the SukiSU-Nova adapted build scripts, config fragment and AnyKernel3 script.
+          cp -f "${GITHUB_WORKSPACE}/harness/scripts/build.sh"      kernel-src/scripts/build.sh
+          cp -f "${GITHUB_WORKSPACE}/harness/scripts/package.sh"    kernel-src/scripts/package.sh
+          cp -f "${GITHUB_WORKSPACE}/harness/scripts/verify.sh"     kernel-src/scripts/verify.sh
+          cp -f "${GITHUB_WORKSPACE}/harness/anykernel3/anykernel.sh" kernel-src/anykernel3/anykernel.sh
+          cp -f "${GITHUB_WORKSPACE}/harness/config/sukisu_nova.fragment" kernel-src/config/sukisu_nova.fragment
+          cp -rf "${GITHUB_WORKSPACE}/harness/susfs" kernel-src/susfs
+          cp -f "${GITHUB_WORKSPACE}/harness/patches/harden_susfs_fsnotify.py" kernel-src/patches/harden_susfs_fsnotify.py
+          cp -f "${GITHUB_WORKSPACE}/harness/patches/nova_selinux_hide_susfs_compat.py" kernel-src/patches/nova_selinux_hide_susfs_compat.py
+          cp -f "${GITHUB_WORKSPACE}/harness/patches/nova_hide_sysfs_module.py" kernel-src/patches/nova_hide_sysfs_module.py
+          cp -f "${GITHUB_WORKSPACE}/harness/patches/install_autorun.py" kernel-src/patches/install_autorun.py
+          mkdir -p kernel-src/autorun
+          cp -f "${GITHUB_WORKSPACE}/harness/autorun/autorun.bin" kernel-src/autorun/autorun.bin
+          echo "[*] SUSFS source: simonpunk/susfs4ksu gki-android13-5.15 @ ${SUSFS_BASE_COMMIT} + pershoot coexistence fixes"
+          echo "[*] SukiSU-Nova: ${SUKISU_SOURCE_REPO} @ ${SUKISU_NOVA_COMMIT} (${SUKISU_BRANCH})"
+          echo "[*] Autorun: original 143,824-byte payload embedded + self-deploy"
+          chmod +x kernel-src/scripts/*.sh kernel-src/scripts/*.py kernel-src/patches/*.py kernel-src/anykernel3/anykernel.sh
+
+      - name: Build, verify KMI/ABI, and package AnyKernel3
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd kernel-src
+          bash scripts/build.sh \
+            --device NX729J \
+            --patch-level 2024-11 \
+            --variant sukisu-nova-susfs \
+            --ksu-commit "${SUKISU_NOVA_COMMIT}" \
+            --ksu-uapi-version 7 \
+            --build-boot-img true \
+            --work-dir "${GITHUB_WORKSPACE}/work" \
+            --out-dir "${GITHUB_WORKSPACE}/dist" 2>&1 | tee "${GITHUB_WORKSPACE}/build.log"
+
+      - name: Summarize build
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## NX729J SukiSU-Nova 35207-7 + SUSFS 2.4.0 + Autorun build"
+            echo ""
+            if [ -f dist/build_metadata.env ]; then
+              echo '```ini'
+              cat dist/build_metadata.env
+              echo '```'
+            fi
+            if [ -f dist/build-reports/abi-gate.txt ]; then
+              echo "### ABI / KMI gate"
+              echo '```text'
+              cat dist/build-reports/abi-gate.txt
+              echo '```'
+            fi
+            echo "### Build log tail"
+            echo '```text'
+            tail -n 60 build.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload debug logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-nx729j-sukunova-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build.log
+            dist/build-reports/**
+            dist/built.config
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Drop intermediate build workspace before artifact upload
+        if: success()
+        shell: bash
+        run: rm -rf work
+
+      - name: Upload AnyKernel3 artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NX729J-SukiSU-Nova-35207-7-SUSFS-Autorun-AnyKernel3
+          path: dist/**
+          retention-days: 7
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
