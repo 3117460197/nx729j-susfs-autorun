@@ -1,0 +1,29 @@
+# Base GKI 5.15 configuration fragment for Nubia RedMagic 8 Pro (NX729J / SM8550 / kalama).
+# Preserves 100% KMI/ABI compatibility with stock Nubia SM8550 vendor_boot and vendor_dlkm .ko modules.
+# /proc/config.gz remains authentic (no spoofing); security protections remain enabled.
+
+# Enforce 4K ARM64 page size required by SM8550 stock firmware & vendor modules
+CONFIG_ARM64_4K_PAGES=y
+
+# Transparent kernel configuration inspection
+CONFIG_IKCONFIG=y
+CONFIG_IKCONFIG_PROC=y
+
+# Networking & VPN/container utility support (KMI-safe, no struct ABI changes)
+CONFIG_TCP_CONG_ADVANCED=y
+CONFIG_TCP_CONG_BBR=y
+# Disable default=m TCP congestion modules so android/gki_aarch64_modules stays exact
+# CONFIG_TCP_CONG_BIC is not set
+# CONFIG_TCP_CONG_WESTWOOD is not set
+# CONFIG_TCP_CONG_HTCP is not set
+CONFIG_NET_SCH_FQ=y
+CONFIG_NET_SCH_FQ_CODEL=y
+CONFIG_TMPFS_XATTR=y
+CONFIG_TMPFS_POSIX_ACL=y
+CONFIG_IP_NF_TARGET_TTL=y
+CONFIG_IP6_NF_TARGET_HL=y
+CONFIG_IP6_NF_MATCH_HL=y
+
+# Retain stock CONFIG_LOCALVERSION_AUTO=y so scripts/setlocalversion emits
+# the full -android13-8 GKI KMI release string (-dirty is stripped separately)
+CONFIG_LOCALVERSION_AUTO=y
